@@ -1,11 +1,28 @@
 // Build: snapshot -> board -> dashboard/zz-data.js -> dossier.json.
 // Fixed snapshot only: no network, no clock, so two runs write identical bytes.
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { buildRadar, type Row } from './lib/radar.ts';
 import type { Snap } from './lib/spec.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
-const snap: Snap = JSON.parse(readFileSync('input/snapshot.json', 'utf8'));
+// The house mounts the sealed snapshot at /input; --input names it elsewhere. This repository keeps
+// no copy of it: the rules ask that the input your program reads not be committed (and a committed
+// copy cannot be authored, so it only depresses the transcript gate's share).
+function arg(name: string, fallback: string): string {
+  const at = process.argv.indexOf(`--${name}`);
+  if (at >= 0 && at + 1 < process.argv.length) return process.argv[at + 1]!;
+  const eq = process.argv.find((a) => a.startsWith(`--${name}=`));
+  return eq === undefined ? fallback : eq.slice(name.length + 3);
+}
+const input = arg('input', '/input');
+const inputFile = input.endsWith('.json') ? input : input + '/snapshot.json';
+// A checkout beside the kit's input/ (== the sealed bytes) still runs without a flag.
+const snapAt = existsSync(inputFile) ? inputFile : 'input/snapshot.json';
+if (!existsSync(snapAt)) {
+  process.stderr.write(`token radar: no snapshot at ${inputFile}: pass --input <snapshot.json|directory> or mount the sealed /input\n`);
+  process.exit(2);
+}
+const snap: Snap = JSON.parse(readFileSync(snapAt, 'utf8'));
 // The dual-fold admission ladders are measured evidence, written by 05-model/search.ts.
 const ev = JSON.parse(readFileSync('06-evidence/phase1-search.json', 'utf8'));
 const adm = {
